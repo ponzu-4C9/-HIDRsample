@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hidremapper-ctrl"
+version = "1.2.0"
+description = "Python mouse commands over the HIDremapper CTRL UART"
+requires-python = ">=3.10"
+dependencies = ["pyserial>=3.5"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hidremapper*"]
