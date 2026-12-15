@@ -8,11 +8,11 @@ Python側のPCを **J1** に接続する。J1のUSB CDCでV1と同じ460800 bps�
 
 ## ビルドと再書き込み
 
-開発キットを展開済みのリポジトリ直下で実行する。通常のgate_dはオプションを省略するとビルドできる。
+リポジトリ直下の README の「Building」の手順で道具を `C:/HID_spf/tools` に用意し、`C:/HID_spf/-HIDRsample-main` で実行する。通常のgate_dはオプションを省略するとビルドできる。
 
 ```powershell
-$tools = (Resolve-Path dist/HID_spf_kit/tools).Path.Replace('\','/')
-& "$tools/cmake/bin/cmake.exe" -S python_mouse/firmware -B build-v2/fw -G Ninja -DMOUSE_V2=ON -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$tools/ninja/ninja.exe" "-DPICO_SDK_PATH=$tools/pico-sdk" "-DPICO_TOOLCHAIN_PATH=$tools/arm-gnu-toolchain" "-Dpicotool_DIR=$tools/picotool" "-Dpioasm_DIR=$tools/pioasm"
+$tools = 'C:/HID_spf/tools'
+& "$tools/cmake-4.0.1-windows-x86_64/bin/cmake.exe" -S python_mouse/firmware -B build-v2/fw -G Ninja -DMOUSE_V2=ON -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$tools/ninja/ninja.exe" "-DPICO_SDK_PATH=$tools/pico-sdk-2.2.0" "-DPICO_TOOLCHAIN_PATH=$tools/arm" "-Dpicotool_DIR=$tools/picotool" "-Dpioasm_DIR=$tools/pioasm"
 & "$tools/ninja/ninja.exe" -C build-v2/fw
 python python_mouse/tools/flash.py build-v2/fw/mouse_v2.uf2
 ```

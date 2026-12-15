@@ -1,5 +1,5 @@
 # Sample firmware "relay": a keyboard or mouse on port 3 or 4 reaches the PC on port 1 unchanged.
-# Build from the kit (see section 9 of HID_spf_v2_circuit_for_AI.md). Output: relay.uf2
+# Build: see "Building" in README.md one folder up. Output: relay.uf2
 cmake_minimum_required(VERSION 3.21)
 set(PICO_BOARD hid_spf_v2 CACHE STRING "HID_spf V2")
 list(APPEND PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_LIST_DIR}/boards)

@@ -32,20 +32,52 @@ Some README files under `python_mouse/` still mention paths of the developer's o
 
 ## Building
 
-Needed: the Raspberry Pi Pico SDK 2.2.0 (it contains TinyUSB 0.18.0), the Arm GNU Toolchain,
-CMake and Ninja. The HID_spf development kit has all of them in `tools/`; without it, download
-them from their official sites. The folder of this repository and of the tools must have only
-ASCII letters in its name: the Arm toolchain fails to link in a folder with Japanese characters.
+Nothing needs to be installed into Windows. This PowerShell script downloads this repository
+and the tools from their official sites into one folder (`C:/HID_spf`; any folder whose path
+has only ASCII letters works: the Arm compiler fails to link in a folder with Japanese
+characters). About 400 MB; the compiler and tool archives are checked against their published
+SHA-256. Running it again skips what is already downloaded. The same script is in section 10
+of `HID_spf_v2_circuit_for_AI.md`.
 
 ```powershell
-$T = 'C:/HID_spf_kit/tools'      # the kit's tools folder
-$R = 'C:/HIDRsample'             # this repository
-& "$T/cmake/bin/cmake.exe" -S "$R/relay" -B "$R/build/relay" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$T/ninja/ninja.exe" "-DPICO_SDK_PATH=$T/pico-sdk" "-DPICO_TOOLCHAIN_PATH=$T/arm-gnu-toolchain" "-Dpicotool_DIR=$T/picotool" "-Dpioasm_DIR=$T/pioasm"
-& "$T/cmake/bin/cmake.exe" --build "$R/build/relay"
+$W = 'C:/HID_spf'
+$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+New-Item -ItemType Directory -Force "$W/dl", "$W/tools" | Out-Null
+function Get-Zip($url, $name, $sha) {
+  $f = "$W/dl/$name"
+  if (-not (Test-Path $f)) { curl.exe -fsSL --retry 3 -o $f $url; if ($LASTEXITCODE) { throw "download failed: $url" } }
+  if ($sha -and (Get-FileHash $f -Algorithm SHA256).Hash -ne $sha.ToUpper()) { throw "SHA-256 mismatch: $name" }
+  return $f
+}
+function Expand-To($zip, $dir) { New-Item -ItemType Directory -Force $dir | Out-Null; tar.exe -xf $zip -C $dir; if ($LASTEXITCODE) { throw "extract failed: $zip" } }
+$gh = 'https://github.com'
+# The samples, the Pico SDK 2.2.0 and the TinyUSB version it uses (0.18.0)
+Expand-To (Get-Zip "$gh/ponzu-4C9/-HIDRsample/archive/refs/heads/main.zip" 'samples.zip') $W
+Expand-To (Get-Zip "$gh/raspberrypi/pico-sdk/archive/refs/tags/2.2.0.zip" 'pico-sdk.zip') "$W/tools"
+$tu = 'tinyusb-86ad6e56c1700e85f1c5678607a762cfe3aa2f47'
+$z = Get-Zip "$gh/hathach/tinyusb/archive/86ad6e56c1700e85f1c5678607a762cfe3aa2f47.zip" 'tinyusb.zip'
+tar.exe -xf $z -C "$W/tools" "$tu/src" "$tu/hw/bsp" "$tu/lib" "$tu/LICENSE"; if ($LASTEXITCODE) { throw 'extract failed: tinyusb' }
+Remove-Item -Recurse -Force "$W/tools/pico-sdk-2.2.0/lib/tinyusb"
+Move-Item "$W/tools/$tu" "$W/tools/pico-sdk-2.2.0/lib/tinyusb"
+# The Arm compiler, pioasm, picotool, CMake and Ninja
+Expand-To (Get-Zip 'https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-mingw-w64-i686-arm-none-eabi.zip' 'arm.zip' '6facb152ce431ba9a4517e939ea46f057380f8f1e56b62e8712b3f3b87d994e1') "$W/tools/arm"
+Expand-To (Get-Zip "$gh/raspberrypi/pico-sdk-tools/releases/download/v2.2.0-2/pico-sdk-tools-2.2.0-x64-win.zip" 'sdk-tools.zip' '470fb7f8f8d6aa83ab320aead6d7b6166858d984798857bfb2cc53e58e79bd37') "$W/tools"
+Expand-To (Get-Zip "$gh/raspberrypi/pico-sdk-tools/releases/download/v2.2.0-2/picotool-2.2.0-a4-x64-win.zip" 'picotool.zip' 'd6ae945f0110c80f493e21f315de312c89c053f240d78b8fbea3985df97b49f5') "$W/tools"
+Expand-To (Get-Zip "$gh/Kitware/CMake/releases/download/v4.0.1/cmake-4.0.1-windows-x86_64.zip" 'cmake.zip' '31742b9a264b36897e0c904ab3520baf00a5b5ac5bc801aeede28d0d217eec65') "$W/tools"
+Expand-To (Get-Zip "$gh/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip" 'ninja.zip' '07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65') "$W/tools/ninja"
 ```
 
-Use `-S "$R/python_mouse/firmware"` for the factory firmware, and add `-DMOUSE_V2=ON` for the
-Python-controlled one. Each was built this way on 2026-12-15 without warnings.
+Build a sample (here `relay`; for the factory firmware use `python_mouse/firmware`, and add
+`-DMOUSE_V2=ON` for the Python-controlled one):
+
+```powershell
+$W = 'C:/HID_spf'; $T = "$W/tools"; $src = "$W/-HIDRsample-main/relay"; $out = "$W/build/relay"
+& "$T/cmake-4.0.1-windows-x86_64/bin/cmake.exe" -S $src -B $out -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$T/ninja/ninja.exe" "-DPICO_SDK_PATH=$T/pico-sdk-2.2.0" "-DPICO_TOOLCHAIN_PATH=$T/arm" "-Dpicotool_DIR=$T/picotool" "-Dpioasm_DIR=$T/pioasm"
+& "$T/cmake-4.0.1-windows-x86_64/bin/cmake.exe" --build $out
+```
+
+For a new firmware, copy a sample folder next to the others, so that its `../third_party`
+path still points to the USB library.
 
 ## Writing a firmware to the board
 
