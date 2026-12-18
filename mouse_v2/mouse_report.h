@@ -1,5 +1,4 @@
-// The mouse report used inside this firmware (it came from a Logitech C543 receiver's
-// Report ID 2). The PC gets the standard boot mouse report instead (v2.c): buttons 1 to 5,
+// The mouse report used inside this firmware. The PC gets the standard boot mouse report instead (v2.c): buttons 1 to 5,
 // X, Y, wheel and pan, each -127 to 127. MOUSE_XY_LIMIT keeps X and Y in that range; larger
 // movements are carried over to the next reports.
 //
@@ -15,9 +14,6 @@
 #define HID_MOUSE_REPORT_H
 #include <stdbool.h>
 #include <stdint.h>
-
-#define MOUSE_VENDOR_ID 0x046d
-#define MOUSE_PRODUCT_ID 0xc543
 
 #define MOUSE_REPORT_SIZE 9
 enum {

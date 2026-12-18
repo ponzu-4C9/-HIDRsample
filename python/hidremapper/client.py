@@ -50,7 +50,7 @@ def integer(value, minimum, maximum, name):
 
 
 class MouseController:
-    """Control the attached C543 mouse, preserving physical mouse input.
+    """Control the mouse output of the board, preserving physical mouse input.
 
 Default calls wait for USB transfer completion. For queued operation use
 ``move(dx, dy, wait=False)`` followed by ``flush()``. Up to 16 commands are

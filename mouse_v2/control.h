@@ -33,7 +33,7 @@ typedef struct {
     uint32_t accepted, completed, errors, crc_errors, link_timeouts;
     uint16_t software_buttons; // buttons currently held down by software
     uint8_t queued;
-    bool ready;                // the C543 mouse is connected through to the PC
+    bool ready;                // the PC on the output port is ready for mouse reports
     uint16_t mouse_scale;
 } control_status_t;
 
@@ -74,6 +74,6 @@ void control_submitted(const uint8_t remainder[9]);
 void control_completed(void);
 uint16_t control_buttons(void);
 
-// Accept only the C543 Report ID 2 layout actually supported by the encoder.
+// Accept only the internal report layout of mouse_report.h.
 bool control_mouse_descriptor(const uint8_t *descriptor, size_t length);
 #endif
