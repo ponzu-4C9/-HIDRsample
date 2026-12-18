@@ -149,13 +149,14 @@ bool velocity_pending(velocity_t *v, uint32_t now) {
     return has_whole_count(v);
 }
 
-void velocity_add(const velocity_t *v, uint8_t report[9]) {
+void velocity_add(velocity_t *v, uint8_t report[9]) {
     for (unsigned i = 0; i < 2; ++i) { // X, then Y
         unsigned offset = MOUSE_OFFSET_X + i * 2;
         int32_t original = (int16_t)(report[offset] | (uint16_t)report[offset + 1] << 8);
         int32_t sum = original + (int32_t)v->pending[i];
         if (sum > MOUSE_XY_LIMIT) sum = MOUSE_XY_LIMIT;
         if (sum < -MOUSE_XY_LIMIT) sum = -MOUSE_XY_LIMIT;
+        v->added[i] = sum - original;
         report[offset] = (uint8_t)sum;
         report[offset + 1] = (uint8_t)((uint16_t)sum >> 8);
     }
@@ -168,7 +169,9 @@ bool velocity_prepare(velocity_t *v, uint8_t report[9], uint32_t now) {
 }
 
 void velocity_submitted(velocity_t *v) {
-    for (unsigned i = 0; i < 2; ++i)
-        if (magnitude(v->pending[i]) >= BITS_ONE) v->pending[i] -= (int32_t)v->pending[i];
+    for (unsigned i = 0; i < 2; ++i) {
+        v->pending[i] -= (float)v->added[i];
+        v->added[i] = 0;
+    }
     v->blocked = false;
 }

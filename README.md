@@ -22,7 +22,7 @@ One firmware, `gate_d`, with an optional part for mouse control. Change a copy o
 
 | Folder | What it is |
 |---|---|
-| `firmware/` | `gate_d` 0.2.0. Passes keyboards and mice on ports 3 and 4 to the PC on port 1 or port 2; the keyboard switch picks the port. Serial commands `status` and `bootsel` on port 1. Port 2 is a USB device made in software (`j2_device.c`, `j2_front.S`), the hardest part of this board: reuse it, do not rewrite it. Run on the board: ports 1 to 4 for 60 minutes, no lost report (one PC). |
+| `firmware/` | `gate_d` 0.2.0. Ports 1 and 2 look like a plain boot keyboard and boot mouse (port 1 also has the serial port); the IDs and names are placeholders in `usb_identity.h`. Passes keyboards and mice on ports 3 and 4 to the PC on port 1 or port 2; the keyboard switch picks the port. Serial commands `status` and `bootsel` on port 1. Port 2 is a USB device made in software (`j2_device.c`, `j2_front.S`), the hardest part of this board: reuse it, do not rewrite it. Run on the board: ports 1 to 4 for 60 minutes, no lost report (one PC). |
 | `mouse_v2/` | Built in with `-DMOUSE_V2=ON` (output `mouse_v2.uf2`): the PC on port 1 moves the mouse through the serial port. Command format and a PowerShell example in its `README.md`. Run on the board. |
 | `python/` | Optional Python library for the same commands. |
 | `third_party/Pico-PIO-USB/` | USB host library for ports 3 and 4: version 0.7.2 with fixes for this board (`UPSTREAM.md`). Use this copy, not the original. |
@@ -81,7 +81,7 @@ CAFE:4D11). The board then shows up as the drive `RPI-RP2`; copy the `.uf2` file
 Keep this command and the USB IDs in every firmware. The B button does the same; it is the
 last resort. PowerShell: section 9.3 of `HID_spf_v2_circuit_for_AI.md`.
 
-CAFE:4D11 and CAFE:4D12 are development IDs. A product that is sold needs its own.
+CAFE:4D11 and CAFE:4D12 (`firmware/usb_identity.h`) are development IDs. A product that is sold needs its own.
 
 ## Licence
 

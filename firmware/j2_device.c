@@ -436,7 +436,7 @@ static struct {
     uint8_t config;
     uint8_t protocol[J2_ITF_COUNT];
     uint8_t idle[J2_ITF_COUNT];
-    uint8_t scratch[J2_VENDOR_REPORT_SIZE];
+    uint8_t scratch[J2_CONTROL_DATA_SIZE];
 } ctrl;
 
 static bool se0_seen, in_reset;
@@ -737,8 +737,7 @@ static void handle_out_data(void) {
     ctrl.out_pending = false;
     if (!current) return;
     const uint16_t index = (uint16_t)(j2.setup[4] | j2.setup[5] << 8);
-    if (index == J2_ITF_VENDOR) j2_vendor_command_cb(data, len);
-    else if (index == J2_ITF_KEYBOARD && len) j2_keyboard_leds_cb(data[0]);
+    if (index == J2_ITF_KEYBOARD && len) j2_keyboard_leds_cb(data[0]);
     control_status();
 }
 

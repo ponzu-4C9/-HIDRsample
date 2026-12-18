@@ -1,18 +1,13 @@
-// USB descriptors of the J2 ("CTRL") port, served by j2_device.c.
+// USB descriptors of port 2 (J2), served by j2_device.c.
 #ifndef J2_DESCRIPTORS_H
 #define J2_DESCRIPTORS_H
 #include <stdint.h>
 
 enum {
-    J2_ITF_KEYBOARD = 0, J2_ITF_MOUSE = 1, J2_ITF_VENDOR = 2, J2_ITF_COUNT = 3,
+    J2_ITF_KEYBOARD = 0, J2_ITF_MOUSE = 1, J2_ITF_COUNT = 2,
     J2_KEYBOARD_REPORT_SIZE = 8,
-#ifdef MOUSE_V2
-    J2_MOUSE_REPORT_SIZE = 8,
-#else
     J2_MOUSE_REPORT_SIZE = 5,
-#endif
-    J2_VENDOR_REPORT_SIZE = 32,
-    J2_VENDOR_COMMAND_SIZE = 8,
+    J2_CONTROL_DATA_SIZE = 32, // largest data stage of a SET_REPORT the firmware accepts
 };
 
 extern const uint8_t j2_desc_device[18];

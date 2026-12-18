@@ -20,6 +20,7 @@ typedef struct {
     float target[2];   // commanded speed, X and Y
     float current[2];  // speed right now, ramping toward the target
     float pending[2];  // movement produced but not yet sent, in counts
+    int32_t added[2];  // whole counts the last velocity_add() put into a report
     float accel;       // limit on speeding up; slowing down is immediate
     uint32_t deadline, updated, blocked_since; // microsecond timestamps
     bool running;
@@ -32,11 +33,12 @@ bool velocity_set(velocity_t *v, float x, float y, uint32_t ttl_us, float accel,
 void velocity_tick(velocity_t *v, uint32_t now);
 // Tick, then tell whether a whole count is waiting for a report.
 bool velocity_pending(velocity_t *v, uint32_t now);
-// Add the waiting whole counts to an already merged report. A preview only:
-// failed USB submissions leave pending data available until expiry/stall.
-void velocity_add(const velocity_t *v, uint8_t report[9]);
+// Add the waiting whole counts to an already merged report, as far as the report's
+// range allows. A preview only: failed USB submissions leave pending data available
+// until expiry/stall.
+void velocity_add(velocity_t *v, uint8_t report[9]);
 // velocity_pending() and, if it says so, velocity_add().
 bool velocity_prepare(velocity_t *v, uint8_t report[9], uint32_t now);
-// Consume all integer correction, including any clipped by report limits.
+// Consume the counts the last velocity_add() put into the report; the rest waits.
 void velocity_submitted(velocity_t *v);
 #endif

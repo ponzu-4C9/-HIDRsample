@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { J2_EP_CONTROL = 0, J2_EP_KEYBOARD = 1, J2_EP_MOUSE = 2, J2_EP_VENDOR = 3, J2_EP_COUNT = 4 };
+enum { J2_EP_CONTROL = 0, J2_EP_KEYBOARD = 1, J2_EP_MOUSE = 2, J2_EP_UNUSED = 3, J2_EP_COUNT = 4 }; // 4: j2_front.S masks with it
 enum { J2_LEVEL_BUCKETS = 5 };
 
 // Counters. Written by the J2 core only; other code may read them at any time.
@@ -93,7 +93,6 @@ uint32_t j2_reports_sent(unsigned ep);
 void j2_stats_reset(void);
 
 // Provided by the application.
-void j2_vendor_command_cb(const uint8_t *data, unsigned len); // SET_REPORT on the vendor interface
 void j2_keyboard_leds_cb(uint8_t leds);                       // SET_REPORT on the keyboard interface
 // result: number of IN bytes offered, or one of the J2_SETUP_* values
 enum { J2_SETUP_STALL = -1, J2_SETUP_STATUS = -2, J2_SETUP_OUT_DATA = -3 };

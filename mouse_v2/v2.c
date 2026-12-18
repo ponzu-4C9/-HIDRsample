@@ -12,7 +12,7 @@
 enum { FREE, SUBMIT, ACK, FAILED };
 static volatile unsigned state;
 static volatile bool online;
-static uint8_t packet[8];
+static uint8_t packet[5];
 
 void v2_j2_task(void) {
     static bool armed;
@@ -74,13 +74,16 @@ void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_
     }
 }
 
+// data: the internal report without its ID (buttons 16 bit, X 16 bit, Y 16 bit, wheel, pan),
+// X and Y already within +/-127. The PC gets the standard boot mouse report.
 static bool send_mouse(unsigned port, unsigned instance, const uint8_t data[8]) {
+    const uint8_t boot[5] = {(uint8_t)(data[0] & 0x1f), data[2], data[4], data[6], data[7]};
     if (port == TARGET_J1) {
-        if (!tud_hid_n_report(instance, 0, data, 8)) return false;
+        if (!tud_hid_n_report(instance, 0, boot, sizeof(boot))) return false;
         j1_active = true;
     } else {
         if (state != FREE || !online) return false;
-        memcpy(packet, data, sizeof(packet));
+        memcpy(packet, boot, sizeof(packet));
         __dmb();
         state = SUBMIT;
     }

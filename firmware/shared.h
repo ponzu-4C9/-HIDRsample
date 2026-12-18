@@ -24,7 +24,6 @@ typedef struct {
     volatile uint32_t key_presses;  // SW3
     volatile uint32_t j2_keyboard_sent, j2_mouse_sent, j2_events_taken;
     volatile int32_t j2_mouse_dx, j2_mouse_dy; // sum of the movement sent to J2
-    volatile uint32_t j2_vendor_commands;
     volatile uint32_t loop_max_us;  // longest pass of the core 0 loop
 } core0_state_t;
 extern core0_state_t core0;

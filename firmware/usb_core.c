@@ -329,7 +329,7 @@ void tuh_hid_report_received_cb(uint8_t address, uint8_t instance, const uint8_t
 // ---------------------------------------------------------------------------
 // Status
 // ---------------------------------------------------------------------------
-static uint32_t previous_sof, previous_in, previous_vendor;
+static uint32_t previous_sof, previous_in;
 // Printing the status takes this core more than a millisecond, during which
 // no mouse report moves. The mouse build therefore prints it only on request
 // ("status"); "status on" brings back the line every second.
@@ -342,7 +342,6 @@ static bool status_every_second = true;
 static void status_print(void) {
     const uint32_t now = to_ms_since_boot(get_absolute_time());
     const j2_stats_t s = j2_stats; // counters keep moving; this is a snapshot, not an atomic one
-    const uint32_t vendor = j2_reports_sent(J2_EP_VENDOR);
     con_printf("ST t=%lu v=" GATE_D_VERSION " mode=%lu target=J%lu key=%lu vbus_hid=%lu vbus_ctrl=%lu 5v=%lu j1=%u/%u "
                "loop0_max=%lu loop1_max=%lu\r\n",
                (unsigned long)now, (unsigned long)core0.mode, (unsigned long)core0.target,
@@ -350,12 +349,12 @@ static void status_print(void) {
                (unsigned long)core0.sys_5v_mv, tud_mounted(), tud_suspended(), (unsigned long)core0.loop_max_us,
                (unsigned long)host.loop_max_us);
     host.loop_max_us = 0;
-    con_printf("J2 att=%u cfg=%u addr=%u resets=%lu cfgs=%lu sof/s=%lu in/s=%lu seq/s=%lu | irq=%lu sof=%lu setup=%lu out=%lu "
+    con_printf("J2 att=%u cfg=%u addr=%u resets=%lu cfgs=%lu sof/s=%lu in/s=%lu | irq=%lu sof=%lu setup=%lu out=%lu "
                "in=%lu nak=%lu stall=%lu noack=%lu notours=%lu other=%lu garbage=%lu noeop=%lu rxfail=%lu late=%lu txto=%lu "
                "spurious=%lu reqstall=%lu ctrlabort=%lu\r\n",
                j2_attached(), j2_configured(), j2_address(), (unsigned long)s.bus_resets, (unsigned long)s.configured,
                (unsigned long)(s.sof - previous_sof), (unsigned long)(s.in_data - previous_in),
-               (unsigned long)(vendor - previous_vendor), (unsigned long)s.irq, (unsigned long)s.sof,
+               (unsigned long)s.irq, (unsigned long)s.sof,
                (unsigned long)s.setup, (unsigned long)s.out, (unsigned long)s.in_data, (unsigned long)s.in_nak,
                (unsigned long)s.in_stall, (unsigned long)s.in_noack, (unsigned long)s.not_ours, (unsigned long)s.other,
                (unsigned long)s.garbage, (unsigned long)s.no_eop, (unsigned long)s.rx_fail, (unsigned long)s.late_entry,
@@ -363,14 +362,12 @@ static void status_print(void) {
                (unsigned long)s.ctrl_aborted);
     previous_sof = s.sof;
     previous_in = s.in_data;
-    previous_vendor = vendor;
-    con_printf("J2T level=%lu/%lu/%lu/%lu/%lu seq=%lu kbd=%lu mouse=%lu taken=%lu dropped=%lu dx=%ld dy=%ld "
-               "cmd=%lu\r\n",
+    con_printf("J2T level=%lu/%lu/%lu/%lu/%lu kbd=%lu mouse=%lu taken=%lu dropped=%lu dx=%ld dy=%ld\r\n",
                (unsigned long)s.level_hist[0],
                (unsigned long)s.level_hist[1], (unsigned long)s.level_hist[2], (unsigned long)s.level_hist[3],
-               (unsigned long)s.level_hist[4], (unsigned long)vendor, (unsigned long)core0.j2_keyboard_sent,
+               (unsigned long)s.level_hist[4], (unsigned long)core0.j2_keyboard_sent,
                (unsigned long)core0.j2_mouse_sent, (unsigned long)core0.j2_events_taken, (unsigned long)events_dropped,
-               (long)core0.j2_mouse_dx, (long)core0.j2_mouse_dy, (unsigned long)core0.j2_vendor_commands);
+               (long)core0.j2_mouse_dx, (long)core0.j2_mouse_dy);
     pio_usb_diag_frame_t frame = {0};
     pio_usb_diag_ep_t endpoint;
     bool have_frame = false;

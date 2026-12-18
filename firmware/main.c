@@ -35,9 +35,7 @@ enum {
     VBUS_DETACH_MV = 3500,     // below this: detach
     VBUS_SETTLE_MS = 100,
     SETUP_TRACE_LIMIT = 48,    // control requests logged after each bus reset
-    ACTION_DELAY_MS = 100,     // let the status stage of a command finish first
 };
-enum { ACTION_NONE, ACTION_BOOTSEL, ACTION_MODE };
 
 // --- start-up mode, kept across a restart ---------------------------------
 static uint32_t build_tag(void) {
@@ -60,25 +58,7 @@ static uint32_t mode_load(void) {
 }
 
 // --- J2 callbacks -----------------------------------------------------------
-static unsigned pending_action, pending_argument, pending_ms;
 static uint32_t traced_setups, traced_resets;
-
-// Command through the vendor interface of J2: 'G' 'D' <command> <argument>.
-void j2_vendor_command_cb(const uint8_t *data, unsigned len) {
-    ++core0.j2_vendor_commands;
-    if (len < 4 || data[0] != 'G' || data[1] != 'D') return;
-    switch (data[2]) {
-    case 'B': pending_action = ACTION_BOOTSEL; pending_ms = ACTION_DELAY_MS; break;
-    case 'M':
-        if (data[3] >= 1 && data[3] <= MODE_ALL) {
-            pending_action = ACTION_MODE; pending_argument = data[3]; pending_ms = ACTION_DELAY_MS;
-        }
-        break;
-    case 'T': if (data[3] == TARGET_J1 || data[3] == TARGET_J2) core0.target = data[3]; break;
-    case 'R': j2_stats_reset(); break;
-    default: break;
-    }
-}
 
 void j2_keyboard_leds_cb(uint8_t leds) { (void)leds; }
 
@@ -150,37 +130,6 @@ static void j2_forward(void) {
 #endif
 }
 
-static void put16(uint8_t *at, uint32_t value) {
-    if (value > 0xffff) value = 0xffff;
-    at[0] = (uint8_t)value; at[1] = (uint8_t)(value >> 8);
-}
-
-static void put32(uint8_t *at, uint32_t value) {
-    at[0] = (uint8_t)value; at[1] = (uint8_t)(value >> 8); at[2] = (uint8_t)(value >> 16); at[3] = (uint8_t)(value >> 24);
-}
-
-// Numbered test report on the vendor interface, sent whenever the host has
-// taken the previous one (every frame, 1000 per second). The number is the
-// count of reports the host has acknowledged, so the PC must see 0, 1, 2, ...
-// without a gap or a repeat.
-static void vendor_report(uint32_t now_ms) {
-    if (j2_report_busy(J2_EP_VENDOR)) return;
-    uint8_t r[J2_VENDOR_REPORT_SIZE] = {'G', 'D', '2', 1};
-    put32(r + 4, j2_reports_sent(J2_EP_VENDOR));
-    put32(r + 8, now_ms);
-    put32(r + 12, j2_stats.sof);
-    put16(r + 16, j2_stats.in_noack);
-    put16(r + 18, j2_stats.rx_fail);
-    put16(r + 20, j2_stats.late_entry);
-    put16(r + 22, j2_stats.garbage);
-    put16(r + 24, j2_stats.bus_resets);
-    put16(r + 26, j2_stats.setup);
-    put16(r + 28, j2_stats.ctrl_aborted);
-    r[30] = (uint8_t)(core0.mode | core0.target << 4);
-    r[31] = (uint8_t)j2_stats.tx_timeout;
-    j2_report(J2_EP_VENDOR, r, sizeof(r));
-}
-
 // --- once per millisecond ---------------------------------------------------
 static bool attach_allowed = true;
 static uint32_t vbus_present_ms;
@@ -235,18 +184,6 @@ static void tick(uint32_t now_ms) {
         if (j2_attached() && !j2_configured()) red = now_ms & 128;
     }
     gpio_put(PIN_LED_RED, red);
-
-    if (pending_action && pending_ms && !--pending_ms) {
-        if (pending_action == ACTION_BOOTSEL) {
-            j2_attach(false);
-            reset_usb_boot(0, 0);
-        } else {
-            mode_store(pending_argument);
-            j2_attach(false);
-            watchdog_reboot(0, 0, 20);
-            for (;;) tight_loop_contents();
-        }
-    }
 }
 
 static void requests(void) {
@@ -298,7 +235,6 @@ int main(void) {
     for (;;) {
         j2_task();
         j2_forward();
-        vendor_report(now_ms);
         requests();
         const uint32_t now_us = time_us_32();
         if ((int32_t)(now_us - next_tick_us) >= 0) {
