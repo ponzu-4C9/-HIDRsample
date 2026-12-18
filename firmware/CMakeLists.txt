@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(PICO_BOARD hid_spf_v2 CACHE STRING "HID_spf V2")
 list(APPEND PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_LIST_DIR}/boards)
+list(PREPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/../cmake)  # build without Python
 if(NOT PICO_SDK_PATH)
     set(PICO_SDK_PATH "$ENV{PICO_SDK_PATH}")
 endif()
@@ -11,7 +12,7 @@ set(CMAKE_CXX_STANDARD 17)
 pico_sdk_init()
 
 # The USB host role uses the same library copy as firmware 1.2.7 for board V1.
-add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../../third_party/Pico-PIO-USB" ${CMAKE_CURRENT_BINARY_DIR}/pio-usb)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../third_party/Pico-PIO-USB" ${CMAKE_CURRENT_BINARY_DIR}/pio-usb)
 
 set(GATE_D_VERSION "0.2.0" CACHE STRING "Version shown in the log")
 # Extra CPU cycles before J2 answers an IN token / acknowledges a DATA packet (timing notes in j2_front.S).

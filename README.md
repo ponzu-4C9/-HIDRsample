@@ -1,43 +1,39 @@
 # HIDRsample
 
-Firmware samples for the **HID_spf V2** board (Raspberry Pi RP2040, USB keyboard/mouse
-pass-through). Each folder is one firmware for one use. Start a new firmware by copying the
-folder that is closest to what you want.
+Firmware for the **HID_spf V2** board (RP2040, USB keyboard/mouse pass-through), to start
+new firmware from.
 
-HID_spf V2 は、マウスやキーボードと PC の間に挟む USB 基板です。このリポジトリには、用途ごとのファームウェアを
-1 つずつフォルダーに分けて入れています。AI に作業を頼むときは、このリポジトリと回路の説明ファイル
-（`HID_spf_v2_circuit_for_AI.md`）を渡してください。
+HID_spf V2 は、マウスやキーボードと PC の間に挟む USB 基板です。AI に作業を頼むときは、このリポジトリと
+回路の説明ファイル（`HID_spf_v2_circuit_for_AI.md`）を渡してください。
 
 ## For an AI working on this board
 
-Read the circuit description `HID_spf_v2_circuit_for_AI.md` first (it comes with the board).
-Its first section is the main rule: do everything you can from the PC, check the firmware
-from its serial log, and ask the user to touch the board only at the very end.
-
-The names on the case are not the names in the code: ports 1 to 4 are J1 to J4, the B button is
-SW1 (BOOTSEL), the R button is SW2 (RUN), the keyboard switch is SW3 and the white socket is J5.
-Use the case names when you talk to the user.
+- Read `HID_spf_v2_circuit_for_AI.md` first. Its main rule: do everything you can from the PC,
+  check the firmware from its serial log, and ask the user to touch the board only at the end.
+- Use PowerShell on the user's PC. Do not ask the user to install Python (or anything else)
+  unless there is no other way. Building, writing and controlling the board need only Windows
+  and the downloads below.
+- Use the case names with the user: ports 1 to 4 (J1 to J4), the B button (SW1), the R button
+  (SW2), the keyboard switch (SW3), the white socket (J5).
 
 ## Folders
 
-| Folder | Firmware | Status |
-|---|---|---|
-| `relay/` | A keyboard or mouse on port 3 or 4 reaches the PC on port 1 unchanged. Serial commands `status` and `bootsel`. The simplest start. | Builds without warnings. Not yet run on the board. |
-| `python_mouse/firmware/` | Default build: the factory firmware (`gate_d` 0.2.0). Passes keyboards and mice to the PC on port 1 or port 2; the keyboard switch moves the output between them. Contains the USB device on port 2 (`j2_device.c`, `j2_front.S`), which is the hardest part of this board. | Run on the board: 60 minutes with ports 1, 2, 3 and 4 in use, no lost report (one PC). |
-| `python_mouse/` with `-DMOUSE_V2=ON` | The factory firmware plus mouse control from Python on the PC (`mouse_v2/`, library in `python/`). Output `mouse_v2.uf2`, version 1.3.1-v2. See `mouse_v2/README.md`. | Run on the board (records in the developer's repository). |
-| `third_party/Pico-PIO-USB/` | USB host library used by all of the above. Version 0.7.2 with local changes; see its `UPSTREAM.md` (MIT licence). | |
+One firmware, `gate_d`, with an optional part for mouse control. Change a copy of it.
 
-Some README files under `python_mouse/` still mention paths of the developer's own repository
-(`verification/...`, `experiments/...`). Those files are not part of this repository.
+| Folder | What it is |
+|---|---|
+| `firmware/` | `gate_d` 0.2.0. Passes keyboards and mice on ports 3 and 4 to the PC on port 1 or port 2; the keyboard switch picks the port. Serial commands `status` and `bootsel` on port 1. Port 2 is a USB device made in software (`j2_device.c`, `j2_front.S`), the hardest part of this board: reuse it, do not rewrite it. Run on the board: ports 1 to 4 for 60 minutes, no lost report (one PC). |
+| `mouse_v2/` | Built in with `-DMOUSE_V2=ON` (output `mouse_v2.uf2`): the PC on port 1 moves the mouse through the serial port. Command format and a PowerShell example in its `README.md`. Run on the board. |
+| `python/` | Optional Python library for the same commands. |
+| `third_party/Pico-PIO-USB/` | USB host library for ports 3 and 4: version 0.7.2 with fixes for this board (`UPSTREAM.md`). Use this copy, not the original. |
+| `cmake/` | Lets the Pico SDK build without Python (it used Python only for the boot code checksum). |
 
 ## Building
 
-Nothing needs to be installed into Windows. This PowerShell script downloads this repository
-and the tools from their official sites into one folder (`C:/HID_spf`; any folder whose path
-has only ASCII letters works: the Arm compiler fails to link in a folder with Japanese
-characters). About 400 MB; the compiler and tool archives are checked against their published
-SHA-256. Running it again skips what is already downloaded. The same script is in section 10
-of `HID_spf_v2_circuit_for_AI.md`.
+The script downloads the tools from their official sites into one folder; nothing is installed
+into Windows. Use a folder whose path has only ASCII letters (the Arm compiler fails to link in
+a folder with Japanese characters). About 400 MB; archives are checked against their SHA-256.
+Running it again skips what is already there.
 
 ```powershell
 $W = 'C:/HID_spf'
@@ -51,7 +47,7 @@ function Get-Zip($url, $name, $sha) {
 }
 function Expand-To($zip, $dir) { New-Item -ItemType Directory -Force $dir | Out-Null; tar.exe -xf $zip -C $dir; if ($LASTEXITCODE) { throw "extract failed: $zip" } }
 $gh = 'https://github.com'
-# The samples, the Pico SDK 2.2.0 and the TinyUSB version it uses (0.18.0)
+# This repository, the Pico SDK 2.2.0 and the TinyUSB it uses (0.18.0)
 Expand-To (Get-Zip "$gh/ponzu-4C9/-HIDRsample/archive/refs/heads/main.zip" 'samples.zip') $W
 Expand-To (Get-Zip "$gh/raspberrypi/pico-sdk/archive/refs/tags/2.2.0.zip" 'pico-sdk.zip') "$W/tools"
 $tu = 'tinyusb-86ad6e56c1700e85f1c5678607a762cfe3aa2f47'
@@ -67,30 +63,27 @@ Expand-To (Get-Zip "$gh/Kitware/CMake/releases/download/v4.0.1/cmake-4.0.1-windo
 Expand-To (Get-Zip "$gh/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip" 'ninja.zip' '07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65') "$W/tools/ninja"
 ```
 
-Build a sample (here `relay`; for the factory firmware use `python_mouse/firmware`, and add
-`-DMOUSE_V2=ON` for the Python-controlled one):
+Build (`mouse_v2`; leave out `-DMOUSE_V2=ON` for plain `gate_d`):
 
 ```powershell
-$W = 'C:/HID_spf'; $T = "$W/tools"; $src = "$W/-HIDRsample-main/relay"; $out = "$W/build/relay"
-& "$T/cmake-4.0.1-windows-x86_64/bin/cmake.exe" -S $src -B $out -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$T/ninja/ninja.exe" "-DPICO_SDK_PATH=$T/pico-sdk-2.2.0" "-DPICO_TOOLCHAIN_PATH=$T/arm" "-Dpicotool_DIR=$T/picotool" "-Dpioasm_DIR=$T/pioasm"
+$W = 'C:/HID_spf'; $T = "$W/tools"; $src = "$W/-HIDRsample-main/firmware"; $out = "$W/build/mouse_v2"
+& "$T/cmake-4.0.1-windows-x86_64/bin/cmake.exe" -S $src -B $out -G Ninja -DMOUSE_V2=ON -DCMAKE_BUILD_TYPE=Release "-DCMAKE_MAKE_PROGRAM=$T/ninja/ninja.exe" "-DPICO_SDK_PATH=$T/pico-sdk-2.2.0" "-DPICO_TOOLCHAIN_PATH=$T/arm" "-Dpicotool_DIR=$T/picotool" "-Dpioasm_DIR=$T/pioasm"
 & "$T/cmake-4.0.1-windows-x86_64/bin/cmake.exe" --build $out
 ```
 
-For a new firmware, copy a sample folder next to the others, so that its `../third_party`
-path still points to the USB library.
+For a new firmware, copy `firmware/` to a folder next to it, so that `../third_party`,
+`../cmake` and `../mouse_v2` still point to the right place.
 
 ## Writing a firmware to the board
 
-Send `bootsel` and Enter to the serial port the PC on port 1 sees (USB ID CAFE:4D11); the board
-shows up as the drive `RPI-RP2`; copy the `.uf2` file to it. The relay sample and the factory
-firmware have this command in their source; the Python-controlled build reads the same text
-commands next to its binary protocol. Keep the command, and the USB IDs CAFE:4D11, in any
-firmware made from these.
-The B button does the same, and is the last resort.
+The firmware accepts the text `bootsel` and Enter on the serial port of port 1 (USB ID
+CAFE:4D11). The board then shows up as the drive `RPI-RP2`; copy the `.uf2` file to it.
+Keep this command and the USB IDs in every firmware. The B button does the same; it is the
+last resort. PowerShell: section 9.3 of `HID_spf_v2_circuit_for_AI.md`.
 
-The USB IDs CAFE:4D11 and CAFE:4D12 are development values. A product that is sold needs its own.
+CAFE:4D11 and CAFE:4D12 are development IDs. A product that is sold needs its own.
 
 ## Licence
 
-MIT (`LICENSE`), except `third_party/Pico-PIO-USB`, which keeps its own MIT licence
-(`third_party/Pico-PIO-USB/LICENSE`). The Pico SDK and TinyUSB are not in this repository.
+MIT (`LICENSE`), except `third_party/Pico-PIO-USB` (its own MIT licence). The Pico SDK and
+TinyUSB are not in this repository.

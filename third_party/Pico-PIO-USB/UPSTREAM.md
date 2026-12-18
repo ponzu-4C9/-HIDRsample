@@ -2,9 +2,7 @@
 
 Upstream: https://github.com/sekigon-gonnoc/Pico-PIO-USB
 Base: 0.7.2, commit `3c1eec341a5232640e4c00628b889b641af34b28`.
-Copied from the previously used `.deps/Pico-PIO-USB-0.7.2/src` plus its CMakeLists and MIT LICENSE.
-This tracked copy is used only by `experiments/receiver_identity/firmware`.
-Recovery firmware and the existing `.deps` copies are unchanged.
+Its `src`, CMakeLists and MIT LICENSE, used by `firmware/` of this repository.
 
 Local changes: post-transaction endpoint counters and nonblocking cross-core snapshots,
 frame timing counters, and post-ACK receive-result diagnostics. These distinguish
