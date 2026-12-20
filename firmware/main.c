@@ -153,7 +153,21 @@ static void tick(uint32_t now_ms) {
     switch (rail) {
     case 0: filter(&core0.vbus_hid_mv, adc_millivolts(0)); break;
     case 1: filter(&core0.vbus_ctrl_mv, adc_millivolts(1)); break;
-    default: filter(&core0.sys_5v_mv, adc_millivolts(2)); break;
+    default: {
+        const uint32_t sample = adc_millivolts(2);
+        filter(&core0.sys_5v_mv, sample);
+        // The average hides short dips, so the lowest sample is kept as well, in two
+        // buckets of 512 samples (1.5 s) each. Printed by "status" and when the hub is reset.
+        static uint32_t low_now = UINT32_MAX, low_before = UINT32_MAX, samples;
+        if (sample < low_now) low_now = sample;
+        core0.sys_5v_low_mv = low_now < low_before ? low_now : low_before;
+        if (++samples >= 512) {
+            samples = 0;
+            low_before = low_now;
+            low_now = UINT32_MAX;
+        }
+        break;
+    }
     }
 
     // J2: pull D+ up only while the J2 connector has 5 V.

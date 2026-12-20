@@ -17,6 +17,7 @@
 #include "pio_usb_diag.h"
 #include "tusb.h"
 #include "hub_debounce.h"
+#include "hub_recover.h"
 #include "j2_device.h"
 #include "pins.h"
 #include "shared.h"
@@ -296,6 +297,7 @@ void tuh_hid_mount_cb(uint8_t address, uint8_t instance, const uint8_t *descript
 
 void tuh_hid_umount_cb(uint8_t address, uint8_t instance) {
     if (host.interfaces) --host.interfaces;
+    hub_recover_input(instance, true);
     con_printf("HOST hid addr=%u inst=%u removed\r\n", address, instance);
     // Nothing may stay pressed after the device is gone.
     static const uint8_t released[8];
@@ -305,6 +307,8 @@ void tuh_hid_umount_cb(uint8_t address, uint8_t instance) {
 
 void tuh_hid_report_received_cb(uint8_t address, uint8_t instance, const uint8_t *report, uint16_t length) {
     const uint8_t protocol = tuh_hid_interface_protocol(address, instance);
+    // TinyUSB reports a failed read as a report of length 0.
+    hub_recover_input(instance, length != 0);
     if (host.raw_dump) {
         --host.raw_dump;
         char hex[3 * 16 + 1];
@@ -343,11 +347,11 @@ static void status_print(void) {
     const uint32_t now = to_ms_since_boot(get_absolute_time());
     const j2_stats_t s = j2_stats; // counters keep moving; this is a snapshot, not an atomic one
     con_printf("ST t=%lu v=" GATE_D_VERSION " mode=%lu target=J%lu key=%lu vbus_hid=%lu vbus_ctrl=%lu 5v=%lu j1=%u/%u "
-               "loop0_max=%lu loop1_max=%lu\r\n",
+               "loop0_max=%lu loop1_max=%lu 5v_low=%lu\r\n",
                (unsigned long)now, (unsigned long)core0.mode, (unsigned long)core0.target,
                (unsigned long)core0.key_presses, (unsigned long)core0.vbus_hid_mv, (unsigned long)core0.vbus_ctrl_mv,
                (unsigned long)core0.sys_5v_mv, tud_mounted(), tud_suspended(), (unsigned long)core0.loop_max_us,
-               (unsigned long)host.loop_max_us);
+               (unsigned long)host.loop_max_us, (unsigned long)core0.sys_5v_low_mv);
     host.loop_max_us = 0;
     con_printf("J2 att=%u cfg=%u addr=%u resets=%lu cfgs=%lu sof/s=%lu in/s=%lu | irq=%lu sof=%lu setup=%lu out=%lu "
                "in=%lu nak=%lu stall=%lu noack=%lu notours=%lu other=%lu garbage=%lu noeop=%lu rxfail=%lu late=%lu txto=%lu "
@@ -373,14 +377,16 @@ static void status_print(void) {
     bool have_frame = false;
     for (unsigned attempt = 0; attempt < 4 && !have_frame; ++attempt) have_frame = pio_usb_diag_get(0, &frame, &endpoint);
     con_printf("HOST ready=%u dev=%lu itf=%lu kbd_in=%lu mouse_in=%lu other_in=%lu dx=%ld dy=%ld | j1 kbd=%lu mouse=%lu "
-               "dx=%ld dy=%ld kbd_drop=%lu | frames=%lu gap_max=%lu over1500=%lu busy_max=%lu debounce=%lu retry=%lu/%lu\r\n",
+               "dx=%ld dy=%ld kbd_drop=%lu | frames=%lu gap_max=%lu over1500=%lu busy_max=%lu debounce=%lu retry=%lu/%lu "
+               "hub_resets=%lu\r\n",
                host.host_ready, (unsigned long)host.devices, (unsigned long)host.interfaces,
                (unsigned long)host.keyboard_in, (unsigned long)host.mouse_in, (unsigned long)host.other_in,
                (long)host.mouse_dx, (long)host.mouse_dy, (unsigned long)host.j1_keyboard_sent,
                (unsigned long)host.j1_mouse_sent, (long)host.j1_mouse_dx, (long)host.j1_mouse_dy,
                (unsigned long)host.j1_keyboard_dropped, (unsigned long)frame.frames, (unsigned long)frame.gap_max_us,
                (unsigned long)frame.gaps_over_1500, (unsigned long)frame.busy_max_us,
-               (unsigned long)hub_debounce_count, (unsigned long)ctrl_retry_count, (unsigned long)ctrl_retry_exhausted);
+               (unsigned long)hub_debounce_count, (unsigned long)ctrl_retry_count, (unsigned long)ctrl_retry_exhausted,
+               (unsigned long)hub_recover_count);
 }
 
 static void status_print_trace(void) {
@@ -489,6 +495,8 @@ static void command(char *line) {
     } else if (!strcmp(line, "reset")) {
         request.stats_reset = 1;
         con_printf("STATS reset\r\n");
+    } else if (!strcmp(line, "hubreset")) {
+        hub_recover_request(HUB_RECOVER_COMMAND);
     } else if (!strcmp(line, "raw")) {
         host.raw_dump = argument ? number : 16;
     } else if (!strcmp(line, "predelay") && argument) {
@@ -496,7 +504,7 @@ static void command(char *line) {
         con_printf("PREDELAY %lu\r\n", (unsigned long)hub_debounce_ms);
     } else if (*line) {
         con_printf("commands: status [on|off] pio trace garbage hold [off] ping bootsel mode <1-7> target <1|2> j2 <on|off> reset "
-                   "raw [n] predelay <ms>\r\n");
+                   "raw [n] predelay <ms> hubreset\r\n");
     }
 }
 
@@ -621,6 +629,7 @@ void usb_core_main(void) {
         loop_started = now_us;
         if (elapsed > host.loop_max_us) host.loop_max_us = elapsed;
         const uint32_t now = to_ms_since_boot(get_absolute_time());
+        if (hub_recover_busy) hub_recover_task(now);
         if ((int32_t)(now - next_status) >= 0) {
             next_status = now + STATUS_PERIOD_MS;
             if (with_j1 && status_every_second) status_print();

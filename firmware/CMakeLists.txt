@@ -14,13 +14,13 @@ pico_sdk_init()
 # The USB host role uses the same library copy as firmware 1.2.7 for board V1.
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../third_party/Pico-PIO-USB" ${CMAKE_CURRENT_BINARY_DIR}/pio-usb)
 
-set(GATE_D_VERSION "0.2.0" CACHE STRING "Version shown in the log")
+set(GATE_D_VERSION "0.2.1" CACHE STRING "Version shown in the log")
 # Extra CPU cycles before J2 answers an IN token / acknowledges a DATA packet (timing notes in j2_front.S).
 set(J2_IN_NOPS 0 CACHE STRING "Cycles added before an IN token is answered")
 set(J2_ACK_NOPS 0 CACHE STRING "Cycles added before a DATA packet is acknowledged")
 
 add_executable(gate_d
-    main.c shared.c usb_core.c j1_descriptors.c j2_device.c j2_front.S j2_descriptors.c hub_debounce.c
+    main.c shared.c usb_core.c j1_descriptors.c j2_device.c j2_front.S j2_descriptors.c hub_debounce.c hub_recover.c
     ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/hcd_pio_usb.c)
 option(MOUSE_V2 "Enable V1 Python mouse commands on J1 CDC" OFF)
 if(MOUSE_V2)
@@ -29,7 +29,7 @@ if(MOUSE_V2)
         ${mouse_dir}/velocity.c ${mouse_dir}/v2.c ${mouse_dir}/telemetry.c)
     target_include_directories(gate_d PRIVATE ${mouse_dir})
     target_compile_definitions(gate_d PRIVATE MOUSE_V2=1)
-    set(GATE_D_VERSION "1.3.1-v2")
+    set(GATE_D_VERSION "1.3.2-v2")
     set_target_properties(gate_d PROPERTIES OUTPUT_NAME mouse_v2)
     option(V2_PROFILE "Cycle counts and timing histograms behind the \"prof\" command" OFF)
     if(V2_PROFILE)
@@ -52,7 +52,7 @@ if(MOUSE_V2)
     option(V2_RAM_LOOPS "Run the main loops from RAM" ON)
     if(V2_RAM_LOOPS)
         set(ram_sources
-            usb_core.c shared.c main.c j2_device.c
+            usb_core.c shared.c main.c j2_device.c hub_recover.c
             control.c velocity.c v2.c mouse_report.c telemetry.c
             usbd.c cdc_device.c hid_device.c tusb_fifo.c tusb.c dcd_rp2040.c rp2040_usb.c
             usbh.c hid_host.c hcd_pio_usb.c pio_usb_host.c pio_usb.c
@@ -88,7 +88,9 @@ target_link_libraries(gate_d PRIVATE pico_stdlib pico_unique_id pico_multicore p
     hardware_adc hardware_clocks hardware_dma hardware_pio hardware_watchdog
     pico_pio_usb tinyusb_device tinyusb_host)
 # hub_debounce.c: wait before a hub port reset, retry failed control transfers.
-target_link_options(gate_d PRIVATE -Wl,--wrap=tuh_control_xfer -Wl,--wrap=tuh_descriptor_get_hid_report)
+# hub_recover.c: reset the hub when it stops answering.
+target_link_options(gate_d PRIVATE -Wl,--wrap=tuh_control_xfer -Wl,--wrap=tuh_descriptor_get_hid_report
+    -Wl,--wrap=hub_xfer_cb)
 pico_enable_stdio_usb(gate_d 0)
 pico_enable_stdio_uart(gate_d 0)
 pico_set_program_name(gate_d "HID_spf V2 gate D test")

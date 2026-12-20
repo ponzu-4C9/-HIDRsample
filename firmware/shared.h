@@ -21,6 +21,7 @@ typedef struct {
     volatile uint32_t mode;         // MODE_* bits chosen at start-up
     volatile uint32_t target;       // where keyboard and mouse input goes: TARGET_J1 or TARGET_J2
     volatile uint32_t vbus_hid_mv, vbus_ctrl_mv, sys_5v_mv;
+    volatile uint32_t sys_5v_low_mv; // lowest single 5V_SYS sample of the last 1.5 to 3 seconds
     volatile uint32_t key_presses;  // SW3
     volatile uint32_t j2_keyboard_sent, j2_mouse_sent, j2_events_taken;
     volatile int32_t j2_mouse_dx, j2_mouse_dy; // sum of the movement sent to J2

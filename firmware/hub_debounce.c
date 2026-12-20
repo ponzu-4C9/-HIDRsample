@@ -12,10 +12,13 @@
 //    the whole configuration. A device must always accept SETUP, so repeating
 //    the complete transfer is safe. Only one control transfer is in flight at a
 //    time (TinyUSB has a single control pipe), so one saved slot is enough.
+//    A request to the hub itself that still fails after all retries means the
+//    hub has stopped answering: hub_recover.c then resets the hub.
 #include <string.h>
 #include "tusb.h"
 #include "host/hub.h"
 #include "hub_debounce.h"
+#include "hub_recover.h"
 
 volatile uint32_t hub_debounce_ms = 400;
 volatile uint32_t hub_debounce_count;
@@ -23,6 +26,7 @@ volatile uint32_t ctrl_retry_count, ctrl_retry_exhausted;
 
 enum { CTRL_RETRY_MAX = 8 };
 enum {
+    REQUEST_TYPE_HUB = 0x20,           // host-to-device, class, device (the hub)
     REQUEST_TYPE_HUB_PORT = 0x23,      // host-to-device, class, other (a hub port)
     REQUEST_TYPE_INTERFACE_IN = 0x81,  // device-to-host, standard, interface
 };
@@ -42,6 +46,12 @@ static struct {
 
 static bool submit_saved(void);
 
+// True for a class request to a hub or to one of its ports, in either direction.
+static bool is_hub_request(const tusb_control_request_t *setup) {
+    const uint8_t type = setup->bmRequestType & 0x7f;
+    return type == REQUEST_TYPE_HUB || type == REQUEST_TYPE_HUB_PORT;
+}
+
 // Runs when the transfer finishes. Sends it again after a failure; otherwise
 // hands the result to the caller's callback.
 static void retry_cb(tuh_xfer_t *xfer) {
@@ -52,7 +62,10 @@ static void retry_cb(tuh_xfer_t *xfer) {
                 saved.setup.bRequest, saved.daddr);
         if (submit_saved()) return;
     }
-    if (xfer->result == XFER_RESULT_FAILED) ++ctrl_retry_exhausted;
+    if (xfer->result == XFER_RESULT_FAILED) {
+        ++ctrl_retry_exhausted;
+        if (is_hub_request(&saved.setup)) hub_recover_request(HUB_RECOVER_REQUEST);
+    }
     xfer->complete_cb = saved.complete_cb;
     xfer->user_data = saved.user_data;
     saved.complete_cb(xfer);
